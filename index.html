@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Blossom vs Xocket — what Azure actually costs</title>
+<style>
+  :root{
+    color-scheme: light;
+    --page:#f6f6f4; --surface-1:#ffffff; --surface-2:#fbfbfa;
+    --line:#e4e4e0; --line-strong:#cfcfc9;
+    --text-primary:#191919; --text-secondary:#666666; --text-faint:#8d8d86;
+    --series-1:#257de0;  /* Xocket */
+    --series-2:#f47230;  /* Blossom */
+    --series-3:#00b894;  /* Xocket UAT */
+    --warning:#fbb315; --critical:#dc3c3d; --good:#0aac23;
+    --accent-soft:#eaf2fd;
+    --seq-700:#0e3d7e; --seq-600:#1757ac; --seq-500:#2370cd; --seq-450:#257de0;
+    --seq-350:#519ced; --seq-250:#84b9f3; --seq-150:#b6d5f8;
+    --shadow:0 1px 2px rgba(25,25,25,.05), 0 8px 28px -14px rgba(25,25,25,.18);
+  }
+  @media (prefers-color-scheme: dark){
+    :root:where(:not([data-theme="light"])){
+      color-scheme: dark;
+      --page:#101012; --surface-1:#191919; --surface-2:#1f1f20;
+      --line:#2e2e2f; --line-strong:#434344;
+      --text-primary:#efefef; --text-secondary:#9c9c9c; --text-faint:#7b7b7b;
+      --series-1:#338ced; --series-2:#e76624; --series-3:#00a888;
+      --warning:#fbb315; --critical:#dc3c3d; --good:#0aac23;
+      --accent-soft:#16283d;
+      --seq-700:#cce3fd; --seq-600:#b6d5f8; --seq-500:#9dc8f7; --seq-450:#84b9f3;
+      --seq-350:#519ced; --seq-250:#338ced; --seq-150:#1b64be;
+      --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 32px -16px rgba(0,0,0,.7);
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--page); color:var(--text-primary);
+    font:400 16px/1.6 ui-sans-serif,-apple-system,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .prog{position:fixed;top:0;left:0;height:3px;width:0;background:var(--series-2);z-index:60;transition:width .08s linear}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+
+  /* ---------- reveal animation ---------- */
+  /*rv*/
+  .js .rv{opacity:0;transform:translateY(22px);transition:opacity .7s cubic-bezier(.2,.7,.3,1),transform .7s cubic-bezier(.2,.7,.3,1)}
+  .js .rv.in{opacity:1;transform:none}
+  .rv.d1{transition-delay:.08s}.rv.d2{transition-delay:.16s}.rv.d3{transition-delay:.24s}
+  .rv.d4{transition-delay:.32s}.rv.d5{transition-delay:.40s}.rv.d6{transition-delay:.48s}
+
+  /* ---------- hero ---------- */
+  header.hero{padding:96px 0 64px;position:relative;overflow:hidden}
+  header.hero::before{
+    content:"";position:absolute;inset:-40% -10% auto -10%;height:560px;
+    background:radial-gradient(60% 60% at 30% 40%, color-mix(in oklab, var(--series-2) 16%, transparent), transparent 70%),
+               radial-gradient(50% 50% at 78% 24%, color-mix(in oklab, var(--series-1) 14%, transparent), transparent 70%);
+    filter:blur(10px);animation:drift 26s ease-in-out infinite alternate;pointer-events:none
+  }
+  @keyframes drift{from{transform:translate3d(-2%,0,0) scale(1)}to{transform:translate3d(3%,2%,0) scale(1.08)}}
+  .eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-secondary);margin:0 0 18px}
+  h1{font-size:clamp(34px,5.6vw,62px);line-height:1.04;letter-spacing:-.025em;margin:0 0 10px;font-weight:650}
+  h1 .ln{display:block}
+  .js h1 .ln span{display:block;opacity:0;transform:translateY(.42em);
+    transition:opacity .85s cubic-bezier(.16,.84,.26,1),transform .85s cubic-bezier(.16,.84,.26,1)}
+  .js body.go h1 .ln span{opacity:1;transform:none}
+  h1 .ln:nth-child(2) span{transition-delay:.12s}
+  h1 .ln:nth-child(3) span{transition-delay:.24s}
+  .hl{color:var(--series-2)}
+  .sub{font-size:clamp(17px,2.1vw,21px);color:var(--text-secondary);max-width:62ch;margin:22px 0 0}
+  .stamp{margin-top:30px;font-size:13px;color:var(--text-faint)}
+
+  /* ---------- sections ---------- */
+  section{padding:68px 0;border-top:1px solid var(--line)}
+  h2{font-size:clamp(23px,3vw,33px);line-height:1.15;letter-spacing:-.02em;margin:0 0 8px;font-weight:620}
+  h3{font-size:17px;margin:0 0 6px;font-weight:600}
+  .lead{color:var(--text-secondary);max-width:70ch;margin:0 0 30px;font-size:17px}
+  p{max-width:72ch}
+  .qno{display:inline-block;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--series-1);margin:0 0 12px;font-weight:600}
+
+  /* ---------- tiles ---------- */
+  .tiles{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));margin:0 0 10px}
+  .tile{background:var(--surface-1);border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+  .tile .cap{font-size:12.5px;color:var(--text-secondary);margin:0 0 10px;line-height:1.4}
+  .tile .big{font-size:clamp(28px,4vw,40px);font-weight:650;letter-spacing:-.02em;line-height:1}
+  .tile .note{font-size:12.5px;color:var(--text-faint);margin-top:10px;line-height:1.45}
+  .tile .rail{position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--line-strong)}
+  .tile.t-bl .rail{background:var(--series-2)} .tile.t-bl .big{color:var(--series-2)}
+  .tile.t-xo .rail{background:var(--series-1)} .tile.t-xo .big{color:var(--series-1)}
+  .tile.t-neu .rail{background:var(--line-strong)}
+  .delta{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:3px 9px;border-radius:999px;margin-top:12px}
+  .delta.up{background:color-mix(in oklab, var(--critical) 14%, transparent);color:var(--critical)}
+  .delta.dn{background:color-mix(in oklab, var(--good) 15%, transparent);color:var(--good)}
+
+  /* ---------- chart card ---------- */
+  .card{background:var(--surface-1);border:1px solid var(--line);border-radius:16px;padding:22px 22px 14px;box-shadow:var(--shadow)}
+  .card .hd{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 18px;margin-bottom:4px}
+  .card .hd h3{margin:0}
+  .card .hd .meta{font-size:12.5px;color:var(--text-faint);margin-left:auto}
+  .legend{display:flex;flex-wrap:wrap;gap:16px;margin:12px 0 6px;font-size:13px;color:var(--text-secondary)}
+  .legend b{display:inline-flex;align-items:center;gap:7px;font-weight:500;color:var(--text-primary)}
+  .sw{width:11px;height:11px;border-radius:3px;display:inline-block;flex:none}
+  .chart{position:relative}
+  .chart svg{display:block;width:100%;height:auto;overflow:visible}
+  .gridln{stroke:var(--line);stroke-width:1}
+  .axis{fill:var(--text-faint);font-size:11px;font-family:ui-monospace,Menlo,monospace}
+  .axlabel{fill:var(--text-secondary);font-size:11.5px}
+  .ln-path{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+           stroke-dasharray:var(--len);transition:stroke-dashoffset 1.5s cubic-bezier(.3,.8,.3,1)}
+  .js .ln-path{stroke-dashoffset:var(--len)}
+  .in .ln-path{stroke-dashoffset:0}
+  .js .ar-path{opacity:0;transition:opacity 1s ease .5s}
+  .in .ar-path{opacity:1}
+  .js .dot{opacity:0;transition:opacity .4s ease 1.2s}
+  .in .dot{opacity:1}
+  .dlabel{font-size:12px;font-weight:600}
+  .js .dlabel{opacity:0;transition:opacity .6s ease 1.3s}
+  .in .dlabel{opacity:1}
+  .anno{fill:var(--text-secondary);font-size:11.5px}
+  .annoline{stroke:var(--line-strong);stroke-width:1;stroke-dasharray:3 3}
+  .hit{fill:transparent;cursor:crosshair}
+  .cross{stroke:var(--line-strong);stroke-width:1;opacity:0}
+  .tip{position:absolute;pointer-events:none;opacity:0;transform:translate(-50%,-112%);
+       background:var(--surface-1);border:1px solid var(--line-strong);border-radius:10px;
+       padding:9px 11px;font-size:12.5px;box-shadow:var(--shadow);white-space:nowrap;transition:opacity .12s;z-index:5}
+  .tip .tt{font-weight:650;margin-bottom:5px;font-size:12px;color:var(--text-secondary)}
+  .tip .row{display:flex;align-items:center;gap:8px;line-height:1.7}
+  .tip .row .v{margin-left:auto;font-weight:600;font-variant-numeric:tabular-nums}
+
+  /* ---------- bars ---------- */
+  .bars{display:grid;gap:9px;margin-top:6px}
+  .bar{display:grid;grid-template-columns:minmax(170px,255px) 1fr auto;gap:12px;align-items:center;font-size:13.5px}
+  .bar .nm{color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bar .nm small{color:var(--text-faint);display:block;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar .tr{background:var(--surface-2);border-radius:5px;height:22px;position:relative;overflow:hidden}
+  .bar .fl{position:absolute;inset:0 auto 0 0;width:var(--w);border-radius:0 5px 5px 0;transition:width 1.05s cubic-bezier(.22,.8,.28,1)}
+  .js .bar .fl{width:0}
+  .js .in .bar .fl{width:var(--w)}
+  .bar .vv{font-variant-numeric:tabular-nums;color:var(--text-primary);font-weight:600;min-width:72px;text-align:right}
+
+  /* ---------- composition ---------- */
+  .comp{display:flex;gap:2px;height:46px;border-radius:9px;overflow:hidden;margin:18px 0 14px;background:var(--surface-2)}
+  .comp div{width:var(--w);transition:width 1.2s cubic-bezier(.22,.8,.28,1);display:flex;align-items:center;justify-content:center;
+            font-size:12.5px;font-weight:650;color:#fff;overflow:hidden;white-space:nowrap}
+  .js .comp div{width:0}
+  .js .in .comp div{width:var(--w)}
+  .complegend{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin-top:18px}
+  .complegend .it{border-left:3px solid var(--line-strong);padding-left:12px}
+  .complegend .it .t{font-weight:600;font-size:14px;display:flex;gap:8px;align-items:center}
+  .complegend .it .a{font-size:21px;font-weight:650;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+  .complegend .it .d{font-size:12.5px;color:var(--text-secondary);line-height:1.5}
+
+  /* ---------- lists / findings ---------- */
+  .finds{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
+  .find{background:var(--surface-1);border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:var(--shadow)}
+  .find .tag{display:inline-block;font-size:11px;letter-spacing:.07em;text-transform:uppercase;font-weight:700;
+             padding:3px 8px;border-radius:5px;margin-bottom:11px}
+  .tag.now{background:color-mix(in oklab,var(--critical) 15%,transparent);color:var(--critical)}
+  .tag.soon{background:color-mix(in oklab,var(--warning) 22%,transparent);color:color-mix(in oklab,var(--warning) 70%,var(--text-primary))}
+  .tag.know{background:var(--accent-soft);color:var(--series-1)}
+  .find .amt{font-size:25px;font-weight:650;letter-spacing:-.01em;margin:0 0 6px;font-variant-numeric:tabular-nums}
+  .find p{font-size:13.5px;color:var(--text-secondary);margin:7px 0 0;line-height:1.55}
+  .find p strong{color:var(--text-primary);font-weight:600}
+
+  /* ---------- checks ---------- */
+  .checks{display:grid;gap:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface-1);box-shadow:var(--shadow)}
+  .chk{display:grid;grid-template-columns:30px 1fr;gap:14px;padding:16px 20px;border-bottom:1px solid var(--line);align-items:start}
+  .chk:last-child{border-bottom:0}
+  .chk .ok{width:22px;height:22px;border-radius:50%;background:color-mix(in oklab,var(--good) 18%,transparent);
+           color:var(--good);display:grid;place-items:center;font-size:13px;font-weight:800;margin-top:1px}
+  .chk h4{margin:0 0 4px;font-size:14.5px;font-weight:620}
+  .chk p{margin:0;font-size:13.5px;color:var(--text-secondary);line-height:1.55}
+  .chk code{background:var(--surface-2);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:12.5px}
+
+  /* ---------- table ---------- */
+  .tabwrap{margin-top:14px}
+  .tbtn{background:var(--surface-2);border:1px solid var(--line);color:var(--text-secondary);
+        font:inherit;font-size:12.5px;padding:6px 12px;border-radius:999px;cursor:pointer}
+  .tbtn:hover{color:var(--text-primary);border-color:var(--line-strong)}
+  table{border-collapse:collapse;width:100%;font-size:13px;margin-top:12px}
+  th,td{text-align:right;padding:7px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+  th:first-child,td:first-child{text-align:left;font-variant-numeric:normal}
+  th{color:var(--text-secondary);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+  [hidden]{display:none !important}
+
+  .caveat{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin-top:8px}
+  .caveat ul{margin:10px 0 0;padding-left:20px}
+  .caveat li{font-size:13.5px;color:var(--text-secondary);margin-bottom:8px;line-height:1.55;max-width:80ch}
+  .caveat li strong{color:var(--text-primary);font-weight:600}
+
+  footer{padding:46px 0 70px;border-top:1px solid var(--line);color:var(--text-faint);font-size:13px}
+  footer p{max-width:80ch}
+
+  @media (max-width:640px){
+    .bar{grid-template-columns:1fr;gap:4px}
+    .bar .vv{text-align:left}
+    section{padding:48px 0}
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none !important}
+    .rv,.ln-path,.ar-path,.dot,.dlabel,.bar .fl,.comp div{transition:none !important}
+    .rv{opacity:1;transform:none}
+    .ln-path{stroke-dashoffset:0}
+    .ar-path,.dot,.dlabel{opacity:1}
+    h1 .ln span{transform:none}
+  }
+</style>
+<script>document.documentElement.className+=' js'</script>
+</head>
+<body data-palette="#f47230,#257de0,#00b894">
+<div class="prog" id="prog"></div>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Oak Harbor Capital · Azure · measured 8 December 2026</p>
+    <h1>
+      <span class="ln"><span>Blossom did not</span></span>
+      <span class="ln"><span>get cheaper.</span></span>
+      <span class="ln"><span><span class="hl">It got 20% dearer.</span></span></span>
+    </h1>
+    <p class="sub">The 2027 budget assumes work moving to Xocket frees up Blossom spend. Twenty-four months of
+    Azure billing says the opposite: Blossom's run-rate rose every year, and Xocket costs about a fifth of it.</p>
+    <p class="stamp">Azure Cost Management · PreTaxCost · USD · Jan 2025 – Nov 2026 complete months</p>
+  </div>
+</header>
+
+<main>
+
+<!-- 1 ------------------------------------------------------------------ -->
+<section>
+  <div class="wrap">
+    <p class="qno rv">Question 1 · has Blossom dropped?</p>
+    <h2 class="rv">No. It has risen in every comparison you can make.</h2>
+    <p class="lead rv d1">Two subscriptions carry everything. <strong>Pay-As-You-Go</strong> is Blossom plus Oak Harbor's
+    general IT; <strong>EvictSure-Prod</strong> is Xocket. "Blossom" below is the Pay-As-You-Go subscription with our four
+    Xocket resource groups removed, so the two sides never double-count.</p>
+
+    <div class="tiles">
+      <div class="tile t-bl rv d1"><span class="rail"></span>
+        <p class="cap">Blossom, average per month</p>
+        <div class="big"><span class="ct" data-to="19554" data-pre="$">$0</span></div>
+        <div class="delta up">▲ 20.5% vs 2025</div>
+        <p class="note">2025 averaged $16,230. Jan–Nov 2026 averages $19,554.</p>
+      </div>
+      <div class="tile t-xo rv d2"><span class="rail"></span>
+        <p class="cap">Xocket, average per month</p>
+        <div class="big"><span class="ct" data-to="3991" data-pre="$">$0</span></div>
+        <div class="delta dn">20% of Blossom</div>
+        <p class="note">Prod $27,052 + UAT $16,849 across Jan–Nov 2026.</p>
+      </div>
+      <div class="tile t-neu rv d3"><span class="rail"></span>
+        <p class="cap">November 2026, the cleanest recent month</p>
+        <div class="big"><span class="ct" data-to="3.2" data-dec="1" data-post="×">0×</span></div>
+        <p class="note">Blossom $21,022 against Xocket $6,610. Blossom is 3.2 times Xocket.</p>
+      </div>
+      <div class="tile t-neu rv d4"><span class="rail"></span>
+        <p class="cap">Blossom spent since Jan 2025</p>
+        <div class="big"><span class="ct" data-to="409849" data-pre="$">$0</span></div>
+        <p class="note">$194,758 in 2025 plus $215,091 in Jan–Nov 2026.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2 ------------------------------------------------------------------ -->
+<section>
+  <div class="wrap">
+    <p class="qno rv">The 24-month line</p>
+    <h2 class="rv">There is no inflection where the work moved.</h2>
+    <p class="lead rv d1">Evictions went live on Xocket in the spring; Bankruptcy production went live on
+    29 September 2026. Blossom's line does not bend at either. It climbs through both.</p>
+
+    <div class="card rv d2" id="c1">
+      <div class="hd">
+        <h3>Monthly Azure cost — Blossom vs Xocket</h3>
+        <span class="meta">complete months only · hover for values</span>
+      </div>
+      <div class="legend">
+        <b><i class="sw" style="background:var(--series-2)"></i>Blossom (Pay-As-You-Go, less our resource groups)</b>
+        <b><i class="sw" style="background:var(--series-1)"></i>Xocket (EvictSure-Prod + our PAYG groups)</b>
+      </div>
+      <div class="chart" id="chart1"></div>
+      <div class="tabwrap">
+        <button class="tbtn" data-tab="t1">Show the numbers</button>
+        <div id="t1" hidden></div>
+      </div>
+    </div>
+
+    <p class="lead rv" style="margin-top:28px">Xocket on its own scale, so the shape is visible. October is the
+    Bankruptcy overrun — SQL left at 8 vCores after the migration plus every query being audited into Log Analytics.
+    That was corrected on 2 November and the line came straight back down.</p>
+
+    <div class="card rv" id="c2">
+      <div class="hd">
+        <h3>Xocket only — production and UAT</h3>
+        <span class="meta">note the y-axis: a quarter of the chart above</span>
+      </div>
+      <div class="legend">
+        <b><i class="sw" style="background:var(--series-1)"></i>Xocket production</b>
+        <b><i class="sw" style="background:var(--series-3)"></i>Xocket UAT</b>
+      </div>
+      <div class="chart" id="chart2"></div>
+      <div class="tabwrap">
+        <button class="tbtn" data-tab="t2">Show the numbers</button>
+        <div id="t2" hidden></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 ------------------------------------------------------------------ -->
+<section>
+  <div class="wrap">
+    <p class="qno rv">Question 2 · where does Blossom's money go?</p>
+    <h2 class="rv">Only three fifths of it is the Blossom application.</h2>
+    <p class="lead rv d1">Averaged over September, October and November 2026 — $20,814 a month across 76 resource
+    groups. The split below is my classification of what each resource is for, not a billing category. It matters
+    because a budget that reads "Blossom retires, the invoice goes away" will be wrong by about
+    <strong>$4,400 a month</strong>.</p>
+
+    <div class="card rv d2" id="c3">
+      <div class="hd"><h3>What the $20,814 a month is</h3><span class="meta">avg Sep–Nov 2026</span></div>
+      <div class="comp">
+        <div style="--w:60.9%;background:var(--series-2)" title="Blossom application + its platform">60.9%</div>
+        <div style="--w:18.1%;background:var(--series-1)" title="Non-production test and dev">18.1%</div>
+        <div style="--w:21.0%;background:var(--series-3)" title="OHC general IT">21.0%</div>
+      </div>
+      <div class="complegend">
+        <div class="it" style="border-color:var(--series-2)">
+          <div class="t"><i class="sw" style="background:var(--series-2)"></i>Blossom application + platform</div>
+          <div class="a">$12,675<span style="font-size:13px;font-weight:400;color:var(--text-secondary)">/mo</span></div>
+          <div class="d">$152,099 a year. Production SQL, the web and API servers, Front Door, APIM, file storage,
+          backup vault, Log Analytics. This is the part retiring Blossom actually removes.</div>
+        </div>
+        <div class="it" style="border-color:var(--series-1)">
+          <div class="t"><i class="sw" style="background:var(--series-1)"></i>Non-production (test / dev)</div>
+          <div class="a">$3,777<span style="font-size:13px;font-weight:400;color:var(--text-secondary)">/mo</span></div>
+          <div class="d">$45,324 a year on test and dev copies. Nothing ships from these. This is the cheapest
+          money on the page to stop spending.</div>
+        </div>
+        <div class="it" style="border-color:var(--series-3)">
+          <div class="t"><i class="sw" style="background:var(--series-3)"></i>OHC general IT</div>
+          <div class="a">$4,362<span style="font-size:13px;font-weight:400;color:var(--text-secondary)">/mo</span></div>
+          <div class="d">$52,349 a year that is not Blossom at all: virtual desktops, file servers, the domain
+          controllers, eleven bot workstations, Great Plains, the build and DevOps servers, a Visual Studio
+          subscription. <strong>Retiring Blossom does not touch this.</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card rv" id="c4" style="margin-top:22px">
+      <div class="hd"><h3>The twelve biggest line items</h3><span class="meta">average $/month, Sep–Nov 2026</span></div>
+      <div class="bars" id="bars1"></div>
+      <div class="tabwrap">
+        <button class="tbtn" data-tab="t3">Show all resource groups</button>
+        <div id="t3" hidden></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 ------------------------------------------------------------------ -->
+<section>
+  <div class="wrap">
+    <p class="qno rv">Question 3 · what can actually come out?</p>
+    <h2 class="rv">Three things, in order of how little they hurt.</h2>
+    <p class="lead rv d1">Sizes and power states read live from Azure on 8 December 2026.</p>
+
+    <div class="finds">
+      <div class="find rv d1">
+        <span class="tag now">no argument</span>
+        <h3>Two non-production SQL servers, running 24/7</h3>
+        <div class="amt">$3,274<span style="font-size:14px;font-weight:400;color:var(--text-secondary)">/mo · $39,288/yr</span></div>
+        <p><strong>SRVSQLTST20</strong> is a Standard_E16-8s_v3 — a 16-core SQL licence with 8 vCPUs active — powered on
+        continuously at $2,509 a month. <strong>SRVSQLDEV40</strong> is a Standard_E4as_v4, also always on, at $765.
+        Neither serves a user. Deallocating them overnight and at weekends saves roughly two thirds; switching them
+        off entirely saves all of it.</p>
+      </div>
+      <div class="find rv d2">
+        <span class="tag soon">needs a decision</span>
+        <h3>The rest of the non-production estate</h3>
+        <div class="amt">$503<span style="font-size:14px;font-weight:400;color:var(--text-secondary)">/mo · $6,036/yr</span></div>
+        <p>A dev CMS API, a test bot workstation, the TST20 and DEV40 web servers, two key vaults, a recovery
+        staging group. Individually small, collectively a rounding error nobody owns. They go when the sandbox
+        estate is formally retired.</p>
+      </div>
+      <div class="find rv d3">
+        <span class="tag know">put this in the model</span>
+        <h3>$52,349 a year that survives Blossom</h3>
+        <div class="amt">$4,362<span style="font-size:14px;font-weight:400;color:var(--text-secondary)">/mo</span></div>
+        <p>Virtual desktops, two file servers, two domain controllers, eleven bot workstations, Great Plains,
+        the build server, the Azure DevOps server. If the 2027 model nets the whole Pay-As-You-Go invoice to zero
+        on Blossom retirement, it is overstating the saving by this much. <strong>These need an owner before they
+        can be cut or kept.</strong></p>
+      </div>
+      <div class="find rv d4">
+        <span class="tag know">already done</span>
+        <h3>Xocket's own overrun is fixed</h3>
+        <div class="amt">−$8,227<span style="font-size:14px;font-weight:400;color:var(--text-secondary)">/mo since Oct</span></div>
+        <p>October's $14,837 was SQL left at 8 vCores after the Bankruptcy migration plus full query auditing into
+        Log Analytics. Databases went to 4 vCores and a daily log cap on 2 November; November came in at $6,610.
+        <strong>Do not budget 2027 off October.</strong></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 ------------------------------------------------------------------ -->
+<section>
+  <div class="wrap">
+    <p class="qno rv">How these numbers were checked</p>
+    <h2 class="rv">Five reconciliations, all clean.</h2>
+    <p class="lead rv d1">Every figure is PreTaxCost from the Azure Cost Management query API, pulled fresh on
+    8 December 2026. Each total was derived twice by independent routes and the routes agree.</p>
+
+    <div class="checks rv d2">
+      <div class="chk"><span class="ok">✓</span><div>
+        <h4>Subscription totals match the sum of their resource groups</h4>
+        <p>A query with no grouping at all returns Pay-As-You-Go at <code>$195,724.73</code> for 2025 and
+        <code>$237,366.68</code> for 2026 to 8 December. Summing the per-resource-group rows gives the same
+        figures, and every one of the 24 months agrees to the cent.</p>
+      </div></div>
+      <div class="chk"><span class="ok">✓</span><div>
+        <h4>Resource-level detail reconciles to both</h4>
+        <p>A third pull at individual-resource granularity — 7,144 rows across two pages — totals
+        <code>$237,366.68</code> again, and no single resource group disagrees by more than two cents.</p>
+      </div></div>
+      <div class="chk"><span class="ok">✓</span><div>
+        <h4>Closed months are stable against a pull already verified in the portal</h4>
+        <p>Re-running the exact window used for the 3 December spend report returns every closed month to the
+        cent. The only movement is <code>+$93.87</code> inside December — usage for 1–3 December that arrived
+        after that pull. Nothing earlier moved, so the Jan–Nov comparison is firm.</p>
+      </div></div>
+      <div class="chk"><span class="ok">✓</span><div>
+        <h4>Xocket genuinely had no 2025 spend</h4>
+        <p>The EvictSure-Prod subscription returns zero rows for all of 2025. Its first billed month is
+        February 2026 at <code>$205.67</code>. The year-on-year growth in Xocket is real growth from nothing,
+        not a scope change.</p>
+      </div></div>
+      <div class="chk"><span class="ok">✓</span><div>
+        <h4>One currency throughout</h4>
+        <p>Every row in all three datasets is USD. No exchange-rate effect is hiding in the trend.</p>
+      </div></div>
+    </div>
+
+    <div class="caveat rv">
+      <h3>What this does not cover</h3>
+      <ul>
+        <li><strong>Azure only.</strong> Nothing non-Azure is in here — Airtable, Claude, Azure DevOps user
+        licences, Google Workspace, Hostinger. That is exactly the list finance asked for on 19 November and it is
+        still outstanding.</li>
+        <li><strong>Two subscriptions only.</strong> These are the two I can read. Anything Oak Harbor pays for
+        outside them is invisible to me.</li>
+        <li><strong>The three-way split is a judgement.</strong> Azure does not label a resource "Blossom" or
+        "general IT". I classified by resource group and name; the boundary cases are the shared ones —
+        Log Analytics, APIM, the private DNS resolver, the backup vault — which I counted as Blossom platform
+        because that is predominantly what they serve.</li>
+        <li><strong>December is partial.</strong> 1–8 December shows $4,840 for Blossom, which projects to about
+        $18,800 for the month. It is excluded from every average above.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 6 ------------------------------------------------------------------ -->
+<section>
+  <div class="wrap">
+    <p class="qno rv">Still open</p>
+    <h2 class="rv">The written ask has not been answered.</h2>
+    <p class="lead rv d1">On 19 November, finance asked in writing for hard costs for all things Xocket —
+    annual costs by line item for everything we pay to run the modules, explicitly <em>outside</em> the Azure
+    invoices Oak Harbor already receives. The deadline given was "early next week."</p>
+    <p class="rv d2" style="color:var(--text-secondary)">That thread moved on to billing addresses and the
+    Airtable upgrade went through. The line-item list was never sent. Azure — the part on this page — is the one
+    component finance already has.</p>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Blossom vs Xocket Azure cost · prepared 8 December 2026 for the 2027 budget discussion.
+    Source: Azure Cost Management query API (<span class="mono">2023-11-01</span>), ActualCost / PreTaxCost, USD.
+    Subscription identifiers are deliberately not published. Internal working document — not indexed.</p>
+  </div>
+</footer>
+
+<script>
+const MONTHS = ["2025-01","2025-02","2025-03","2025-04","2025-05","2025-06","2025-07","2025-08","2025-09","2025-10","2025-11","2025-12","2026-01","2026-02","2026-03","2026-04","2026-05","2026-06","2026-07","2026-08","2026-09","2026-10","2026-11"];
+const BLOSSOM = [15389.51,14678.66,15177.51,15018.10,15330.57,15920.80,16297.33,16000.99,15915.94,18533.64,17684.30,18810.67,18568.14,17545.34,19333.76,18861.00,19190.14,18863.31,19414.92,20871.88,20444.46,20976.41,21021.89];
+const XO_PROD  = [0,0,0,0,0,0,0,0,0,0,0,0,0,205.67,953.30,951.50,981.94,1015.46,1145.62,2252.44,3038.28,12343.78,4164.06];
+const XO_UAT   = [0,0,0,0,0,0,0,0,0,33.42,442.08,491.21,673.83,941.79,1208.96,1219.93,1288.83,712.72,1242.09,2185.96,2435.98,2493.02,2445.48];
+const XO_TOT   = XO_PROD.map((v,i)=>v+XO_UAT[i]);
+
+const RGS = [
+ ["srvsqlprd10","Production SQL · E32-16ds_v5",5131],
+ ["srvsqltst20","TEST SQL · E16-8s_v3 · always on",2509],
+ ["filestores","Blossom + general file storage accounts",2056],
+ ["ohc-rsv-prd10","Recovery Services vault — VM backups",1000],
+ ["loganalyticswestus","Log Analytics workspace + workbooks",789],
+ ["srvsqldev40","DEV SQL · E4as_v4 · always on",765],
+ ["rg-apim-shared-westus-01","API Management (apim-bcms-shared)",706],
+ ["wvdaccprd100","Virtual desktop host · E8bds_v5",590],
+ ["srvopsprd11","Ops server 11 · D4ads_v5",522],
+ ["srvwebprd10_rg","Blossom production web servers (IIS)",460],
+ ["srvopsprd10","Ops server 10 · E4ds_v4",413],
+ ["srvfilprd16","File server 16 · E4ads_v5",411]
+];
+const RG_ALL = [["srvsqlprd10",5131],["srvsqltst20",2509],["filestores",2056],["ohc-rsv-prd10",1000],["loganalyticswestus",789],["srvsqldev40",765],["rg-apim-shared-westus-01",706],["wvdaccprd100",590],["srvopsprd11",522],["srvwebprd10_rg",460],["srvopsprd10",413],["srvfilprd16",411],["srvfilprd15",407],["privatednsresolver",362],["frontdoor",339],["wksbotprd102–106, 127 (6 bot workstations)",312],["srvftpprd10",283],["marketplace (Visual Studio subscription)",268],["prod1",242],["srvdcpprd10",232],["wksbotprd101",232],["srvadoprd10",213],["wksbotprd003",184],["(none)",179],["apiblossomcmsprd10",175],["monitorlogbackup",155],["defendereasmglobal",128],["srvgpprd10",111],["apiblossomcmsdev45",106],["srvbldprd10",104],["wksbotprd107",100],["wksbottst201",100],["bcmstmpfile123",98],["wordpress",89],["commonwvdprofiles",86],["srvatoprd11",74],["srvwebtst20_rg",71],["externalwebsites",70],["srvicrprd12",57],["srvicrprd10",57],["srvicrprd11",57],["frontendloadbalancers",56],["ado-200-asr",42],["srvwebdev40",41],["srvocrprd10",38],["publicipprefix100",35],["rg-prd-westus3-01",35],["tst20",33],["dev40",33],["rg-recoverystaging-westus-01",32],["startstopvm",31],["smaller than $25 a month (19 groups)",194]];
+
+const money = n => "$" + Math.round(n).toLocaleString("en-US");
+const css = v => getComputedStyle(document.body).getPropertyValue(v).trim();
+
+/* ---------- line chart ---------- */
+function lineChart(hostId, series, opts){
+  const host = document.getElementById(hostId);
+  const W=960, H=opts.h||340, M={t:26,r:58,b:34,l:62};
+  const n = MONTHS.length;
+  const max = opts.max || Math.max(...series.flatMap(s=>s.data))*1.12;
+  const x = i => M.l + i*(W-M.l-M.r)/(n-1);
+  const y = v => H-M.b - (v/max)*(H-M.t-M.b);
+  const ticks = opts.ticks;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${opts.aria}">`;
+  ticks.forEach(t=>{
+    svg += `<line class="gridln" x1="${M.l}" y1="${y(t)}" x2="${W-M.r}" y2="${y(t)}"/>`;
+    svg += `<text class="axis" x="${M.l-10}" y="${y(t)+4}" text-anchor="end">${t===0?"0":"$"+(t/1000)+"k"}</text>`;
+  });
+  MONTHS.forEach((m,i)=>{
+    if(m.endsWith("-01")||m.endsWith("-07")){
+      svg += `<text class="axis" x="${x(i)}" y="${H-M.b+18}" text-anchor="middle">${m.endsWith("-01")?m.slice(0,4):"Jul"}</text>`;
+    }
+  });
+  (opts.annos||[]).forEach(a=>{
+    svg += `<line class="annoline" x1="${x(a.i)}" y1="${M.t-6}" x2="${x(a.i)}" y2="${H-M.b}"/>`;
+    const ty = a.at!==undefined ? y(a.at)-12 : M.t+(a.dy||4);
+    svg += `<text class="anno" x="${x(a.i)+(a.flip?-7:a.mid?0:7)}" y="${ty}" text-anchor="${a.flip?"end":a.mid?"middle":"start"}">${a.label}</text>`;
+  });
+  series.forEach((s,si)=>{
+    const d = s.data.map((v,i)=>`${i?"L":"M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+    const ar = d + `L${x(n-1).toFixed(1)},${y(0)}L${x(0).toFixed(1)},${y(0)}Z`;
+    svg += `<path class="ar-path" d="${ar}" fill="${s.color}" fill-opacity="${s.fill||0.1}"/>`;
+    svg += `<path class="ln-path" d="${d}" stroke="${s.color}" style="--len:4000"/>`;
+    const li = n-1;
+    svg += `<circle class="dot" cx="${x(li)}" cy="${y(s.data[li])}" r="4.5" fill="${s.color}" stroke="${css('--surface-1')}" stroke-width="2"/>`;
+    svg += `<text class="dlabel" x="${x(li)+9}" y="${y(s.data[li])+(s.lblDy||4)}" fill="${s.color}">${s.label}</text>`;
+  });
+  svg += `<g id="${hostId}-cross"><line class="cross" y1="${M.t}" y2="${H-M.b}"/></g>`;
+  svg += `<rect class="hit" x="${M.l}" y="${M.t}" width="${W-M.l-M.r}" height="${H-M.t-M.b}"/>`;
+  svg += `</svg><div class="tip"></div>`;
+  host.innerHTML = svg;
+
+  const el = host.querySelector("svg"), tip = host.querySelector(".tip"),
+        cross = host.querySelector(".cross"), hit = host.querySelector(".hit");
+  host.querySelectorAll(".ln-path").forEach(p=>p.style.setProperty("--len", Math.ceil(p.getTotalLength())));
+  function move(ev){
+    const r = el.getBoundingClientRect();
+    const px = (ev.clientX - r.left) / r.width * W;
+    let i = Math.round((px - M.l)/((W-M.l-M.r)/(n-1)));
+    i = Math.max(0, Math.min(n-1, i));
+    cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.style.opacity = .9;
+    const d = new Date(MONTHS[i]+"-01T00:00:00Z");
+    const label = d.toLocaleString("en-US",{month:"long",year:"numeric",timeZone:"UTC"});
+    tip.innerHTML = `<div class="tt">${label}</div>` + series.map(s=>
+      `<div class="row"><i class="sw" style="background:${s.color}"></i>${s.name||s.label}<span class="v">${money(s.data[i])}</span></div>`).join("");
+    tip.style.left = (x(i)/W*r.width) + "px";
+    tip.style.top  = (y(Math.max(...series.map(s=>s.data[i])))/H*r.height) + "px";
+    tip.style.opacity = 1;
+  }
+  hit.addEventListener("mousemove", move);
+  hit.addEventListener("touchmove", e=>{ move(e.touches[0]); }, {passive:true});
+  host.addEventListener("mouseleave", ()=>{ tip.style.opacity=0; cross.style.opacity=0; });
+}
+
+/* ---------- build charts ---------- */
+lineChart("chart1", [
+  {data:BLOSSOM, color:css("--series-2"), label:"Blossom", name:"Blossom", fill:.08, lblDy:-10},
+  {data:XO_TOT,  color:css("--series-1"), label:"Xocket",  name:"Xocket",  fill:.14, lblDy:12}
+], {max:24000, ticks:[0,6000,12000,18000,24000], h:360,
+    aria:"Monthly Azure cost, January 2025 to November 2026. Blossom rises from about 15,000 to 21,000 dollars a month. Xocket rises from zero to about 6,600, with a spike to 14,800 in October 2026.",
+    annos:[{i:20,label:"Bankruptcy live 29 Sep",dy:4,flip:true},{i:21,label:"Oct overrun",at:14836.80,mid:true}]});
+
+lineChart("chart2", [
+  {data:XO_PROD, color:css("--series-1"), label:"Production", name:"Production", fill:.14, lblDy:-10},
+  {data:XO_UAT,  color:css("--series-3"), label:"UAT",        name:"UAT",        fill:.12, lblDy:14}
+], {max:13500, ticks:[0,3000,6000,9000,12000], h:300,
+    aria:"Xocket monthly Azure cost. Production climbs from 206 dollars in February 2026 to 3,038 in September, spikes to 12,344 in October, then falls to 4,164 in November. UAT runs between 700 and 2,500."});
+
+/* ---------- bars ---------- */
+(function(){
+  const host = document.getElementById("bars1");
+  const max = Math.max(...RGS.map(r=>r[2]));
+  const shades = ["--seq-700","--seq-600","--seq-500","--seq-450","--seq-350","--seq-250"];
+  host.innerHTML = RGS.map((r,i)=>{
+    const c = `var(${shades[Math.min(shades.length-1, Math.floor(i/2))]})`;
+    return `<div class="bar"><div class="nm">${r[0]}<small>${r[1]}</small></div>
+      <div class="tr"><div class="fl" style="--w:${(r[2]/max*100).toFixed(1)}%;background:${c};transition-delay:${(i*60)}ms"></div></div>
+      <div class="vv">${money(r[2])}</div></div>`;
+  }).join("");
+})();
+
+/* ---------- tables ---------- */
+function tbl(id, head, rows){
+  document.getElementById(id).innerHTML =
+    "<table><thead><tr>"+head.map(h=>`<th>${h}</th>`).join("")+"</tr></thead><tbody>"+
+    rows.map(r=>"<tr>"+r.map(c=>`<td>${c}</td>`).join("")+"</tr>").join("")+"</tbody></table>";
+}
+tbl("t1",["Month","Blossom","Xocket"],MONTHS.map((m,i)=>[m,money(BLOSSOM[i]),money(XO_TOT[i])]));
+tbl("t2",["Month","Xocket production","Xocket UAT"],MONTHS.map((m,i)=>[m,money(XO_PROD[i]),money(XO_UAT[i])]));
+tbl("t3",["Resource group","Avg $/month"],RG_ALL.map(r=>[r[0],money(r[1])]));
+document.querySelectorAll(".tbtn").forEach(b=>b.addEventListener("click",()=>{
+  const t = document.getElementById(b.dataset.tab);
+  t.hidden = !t.hidden;
+  b.textContent = t.hidden ? b.textContent.replace("Hide","Show") : b.textContent.replace("Show","Hide");
+}));
+
+/* ---------- reveal + counters ---------- */
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function count(el){
+  const to = +el.dataset.to, dec = +(el.dataset.dec||0), pre = el.dataset.pre||"", post = el.dataset.post||"";
+  if(reduce){ el.textContent = pre + to.toLocaleString("en-US",{minimumFractionDigits:dec,maximumFractionDigits:dec}) + post; return; }
+  const t0 = performance.now(), dur = 1250;
+  (function step(t){
+    const p = Math.min(1,(t-t0)/dur), e = 1-Math.pow(1-p,3);
+    el.textContent = pre + (to*e).toLocaleString("en-US",{minimumFractionDigits:dec,maximumFractionDigits:dec}) + post;
+    if(p<1) requestAnimationFrame(step);
+  })(t0);
+}
+const io = new IntersectionObserver(es=>es.forEach(e=>{
+  if(!e.isIntersecting) return;
+  e.target.classList.add("in");
+  e.target.querySelectorAll(".ct").forEach(c=>{ if(!c.dataset.done){ c.dataset.done=1; count(c); } });
+  io.unobserve(e.target);
+}), {threshold:.18, rootMargin:"0px 0px -8% 0px"});
+document.querySelectorAll(".rv").forEach(el=>io.observe(el));
+
+const pr = document.getElementById("prog");
+addEventListener("scroll",()=>{
+  const h = document.documentElement;
+  pr.style.width = (h.scrollTop/(h.scrollHeight-h.clientHeight)*100)+"%";
+},{passive:true});
+requestAnimationFrame(()=>document.body.classList.add("go"));
+</script>
+</body>
+</html>
